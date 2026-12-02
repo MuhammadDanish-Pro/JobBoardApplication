@@ -1,6 +1,6 @@
 <%-- 
-    Document   : index
-    Created on : Nov 15, 2026, 11:58:39 AM
+    Document   : login
+    Created on : Dec 1, 2026, 11:53:47 PM
     Author     : Muhammad Danish
 --%>
 
@@ -11,4 +11,7 @@
         <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
         <title>JSP Page</title>
     </head>
+    <body>
+        <h1>Hye This is Login page</h1>
+    </body>
 </html>
