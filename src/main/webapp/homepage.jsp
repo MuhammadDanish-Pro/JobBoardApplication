@@ -17,6 +17,61 @@
     String role = loggedInUser.getUserType() == null ? "JOB_SEEKER" : loggedInUser.getUserType();
     boolean isEmployer = "EMPLOYER".equalsIgnoreCase(role);
     boolean isAdmin = "ADMIN".equalsIgnoreCase(role);
+
+    String email = loggedInUser.getEmail() == null ? "" : loggedInUser.getEmail();
+    String phone = loggedInUser.getPhoneNumber();
+    if (phone == null || phone.trim().isEmpty()) {
+        phone = "Not provided";
+    }
+
+    // ---------- DASHBOARD PAGES: change the file names here if yours are different ----------
+    String ctx = request.getContextPath();
+    String roleLabel;
+    String dashboardLabel;
+    String dashboardUrl;
+    if (isAdmin) {
+        roleLabel = "Admin";
+        dashboardLabel = "Admin dashboard";
+        dashboardUrl = ctx + "/admin/dashboard.jsp";
+    } else if (isEmployer) {
+        roleLabel = "Employer";
+        dashboardLabel = "Employer dashboard";
+        dashboardUrl = ctx + "/employer/dashboard.jsp";
+    } else {
+        roleLabel = "Job seeker";
+        dashboardLabel = "My dashboard";
+        dashboardUrl = ctx + "/jobSeeker/dashboard.jsp";
+    }
+
+    // ---------- CAREER TIPS (different for employers and everyone else) ----------
+    String tipsTitle;
+    String tipsSub;
+    String[][] tips;
+    if (isEmployer) {
+        tipsTitle = "Tips to hire the right people";
+        tipsSub = "Simple steps that help your job post attract better applicants.";
+        tips = new String[][] {
+            {"Write a clear job title", "Use the title people actually search for, not an internal name."},
+            {"Be open about salary", "Showing a salary range gets you more and better applications."},
+            {"Describe the real work", "Explain what a normal day looks like and what skills matter most."},
+            {"Reply quickly", "Good candidates apply to many jobs. A fast answer keeps them interested."}
+        };
+    } else {
+        tipsTitle = "Tips to land the job";
+        tipsSub = "Simple steps that help your application stand out.";
+        tips = new String[][] {
+            {"Write a clear cover letter", "Keep it short and explain why you fit the role. Mention the company by name."},
+            {"Keep your profile updated", "Add your latest skills and experience so employers can find you."},
+            {"Research the company", "Read about what they do before you apply. It helps a lot in interviews."},
+            {"Prepare for the interview", "Practise common questions and have a few of your own ready to ask."}
+        };
+    }
+    String[] tipIcons = {
+        "<path stroke-linecap='round' stroke-linejoin='round' d='M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6'/>",
+        "<circle cx='12' cy='8' r='4'/><path stroke-linecap='round' d='M4 21c0-4 4-6 8-6s8 2 8 6'/>",
+        "<circle cx='11' cy='11' r='7'/><path stroke-linecap='round' d='M21 21l-4-4'/>",
+        "<path stroke-linecap='round' stroke-linejoin='round' d='M4 5h16v11H9l-5 4z'/>"
+    };
 %>
 
 <!DOCTYPE html>
@@ -68,12 +123,10 @@
             :focus-visible { outline: 2px solid #2F5BFF; outline-offset: 2px; }
             @keyframes blink { 50% { opacity: 0; } }
             @keyframes drift { from { transform: translate(0, 0) scale(1); } to { transform: translate(40px, -30px) scale(1.2); } }
-            @keyframes slidein { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
             .caret { display: inline-block; width: 3px; height: .95em; margin-left: 4px; background: #7DD3FC; vertical-align: -0.1em; animation: blink 1s steps(1) infinite; }
             .blob { position: absolute; border-radius: 9999px; filter: blur(70px); opacity: .45; animation: drift 14s ease-in-out infinite alternate; pointer-events: none; }
             .reveal { opacity: 0; }
             .reveal.in { opacity: 1; animation: rise .7s ease both; }
-            .activity { animation: slidein .4s ease both; }
             .hc { transition: opacity .5s ease; }
             .hc.out { opacity: 0; }
             @media (prefers-reduced-motion: reduce) {
@@ -94,8 +147,9 @@
 
                 <nav class="hidden md:flex items-center gap-8 text-sm font-medium text-slate-600">
                     <a href="#jobs" class="hover:text-brand-600 transition">Find jobs</a>
-                    <a href="#companies" class="hover:text-brand-600 transition">Companies</a>
+                    <a href="#tips" class="hover:text-brand-600 transition">Career tips</a>
                     <a href="#how" class="hover:text-brand-600 transition">How it works</a>
+                    <a href="<%= dashboardUrl %>" class="hover:text-brand-600 transition">Dashboard</a>
                     <a href="#contact" class="hover:text-brand-600 transition">Contact</a>
                 </nav>
 
@@ -110,17 +164,32 @@
                             <span class="w-8 h-8 rounded-full bg-brand-500 text-white grid place-items-center text-sm font-bold"><%= initial %></span>
                             <span class="hidden sm:block text-sm font-semibold"><%= uname %></span>
                         </button>
-                        <div id="profileMenu" class="hidden absolute right-0 mt-2 w-64 bg-white rounded-xl shadow-xl border border-slate-200 p-4">
-                            <p class="font-semibold"><%= uname %></p>
-                            <span class="inline-block mt-1 px-2 py-0.5 text-xs rounded-full bg-brand-50 text-brand-700 font-semibold"><%= role %></span>
-                            <p class="mt-3 text-xs text-slate-500">Email</p>
-                            <p class="text-sm break-all"><%= loggedInUser.getEmail() %></p>
-                            <p class="mt-2 text-xs text-slate-500">Phone</p>
-                            <p class="text-sm"><%= loggedInUser.getPhoneNumber() %></p>
-                            <a href="<%= request.getContextPath() %>/LogoutServlet"
-                               class="mt-4 block text-center text-sm bg-red-500 hover:bg-red-600 text-white font-semibold px-3 py-2 rounded-lg transition">
-                                Logout
-                            </a>
+                        <div id="profileMenu" class="hidden absolute right-0 mt-2 w-72 bg-white rounded-xl shadow-xl border border-slate-200 overflow-hidden">
+                            <div class="p-4 border-b border-slate-100">
+                                <div class="flex items-center gap-3">
+                                    <span class="w-11 h-11 rounded-full bg-brand-500 text-white grid place-items-center font-bold"><%= initial %></span>
+                                    <div class="min-w-0">
+                                        <p class="font-semibold truncate"><%= uname %></p>
+                                        <span class="inline-block mt-0.5 px-2 py-0.5 text-xs rounded-full bg-brand-50 text-brand-700 font-semibold"><%= roleLabel %></span>
+                                    </div>
+                                </div>
+                                <p class="mt-4 text-xs text-slate-500">Email</p>
+                                <p class="text-sm break-all"><%= email %></p>
+                                <p class="mt-2 text-xs text-slate-500">Phone</p>
+                                <p class="text-sm"><%= phone %></p>
+                            </div>
+                            <div class="p-2">
+                                <a href="<%= dashboardUrl %>"
+                                   class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-semibold hover:bg-brand-50 hover:text-brand-700 transition">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+                                    <%= dashboardLabel %>
+                                </a>
+                                <a href="<%= request.getContextPath() %>/LogoutServlet"
+                                   class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-semibold text-red-600 hover:bg-red-50 transition">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17l5-5-5-5M20 12H9M9 4H5a1 1 0 00-1 1v14a1 1 0 001 1h4"/></svg>
+                                    Logout
+                                </a>
+                            </div>
                         </div>
                     </div>
 
@@ -131,8 +200,9 @@
             </div>
             <div id="mobileMenu" class="hidden md:hidden border-t border-slate-200 bg-white px-4 py-3 space-y-2 text-sm font-medium">
                 <a href="#jobs" class="block py-1.5">Find jobs</a>
-                <a href="#companies" class="block py-1.5">Companies</a>
+                <a href="#tips" class="block py-1.5">Career tips</a>
                 <a href="#how" class="block py-1.5">How it works</a>
+                <a href="<%= dashboardUrl %>" class="block py-1.5 font-semibold text-brand-600"><%= dashboardLabel %></a>
                 <a href="#contact" class="block py-1.5">Contact</a>
             </div>
         </header>
@@ -247,12 +317,22 @@
                 </div>
             </section>
 
-            <!-- COMPANIES -->
-            <section id="companies" class="bg-white border-y border-slate-200 scroll-mt-16">
+            <!-- CAREER TIPS -->
+            <section id="tips" class="bg-white border-y border-slate-200 scroll-mt-16">
                 <div class="max-w-6xl mx-auto px-4 py-16">
-                    <h2 class="text-3xl font-extrabold tracking-tight">Companies hiring now</h2>
-                    <p class="mt-1 text-slate-600">Select a company to see only its openings.</p>
-                    <div id="companyGrid" class="mt-8 grid grid-cols-2 md:grid-cols-4 gap-4"></div>
+                    <h2 class="text-3xl font-extrabold tracking-tight"><%= tipsTitle %></h2>
+                    <p class="mt-1 text-slate-600"><%= tipsSub %></p>
+                    <div class="mt-8 grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <% for (int i = 0; i < tips.length; i++) { %>
+                            <article class="tip bg-slate-50 border border-slate-200 hover:border-brand-500 hover:shadow-lg rounded-xl p-5 transition">
+                                <span class="w-11 h-11 rounded-lg bg-brand-50 text-brand-600 grid place-items-center">
+                                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><%= tipIcons[i] %></svg>
+                                </span>
+                                <h3 class="mt-4 font-bold"><%= tips[i][0] %></h3>
+                                <p class="mt-1 text-sm text-slate-600"><%= tips[i][1] %></p>
+                            </article>
+                        <% } %>
+                    </div>
                 </div>
             </section>
 
@@ -292,7 +372,7 @@
                             <% if (isEmployer) { %>Post a job in minutes and start receiving applications today.<% } else if (isAdmin) { %>Open the admin panel to manage users and job listings.<% } else { %>Keep your profile up to date and apply before the listings close.<% } %>
                         </p>
                     </div>
-                    <a href="#" class="relative shrink-0 bg-white text-brand-700 font-semibold px-6 py-3 rounded-xl hover:bg-brand-50 active:scale-[.98] transition">
+                    <a href="<%= dashboardUrl %>" class="relative shrink-0 bg-white text-brand-700 font-semibold px-6 py-3 rounded-xl hover:bg-brand-50 active:scale-[.98] transition">
                         <% if (isEmployer) { %>Post a job<% } else if (isAdmin) { %>Open admin panel<% } else { %>View my applications<% } %>
                     </a>
                 </div>
@@ -311,7 +391,7 @@
                 </div>
                 <div>
                     <p class="font-semibold text-white mb-3">Job seekers</p>
-                    <ul class="space-y-2"><li><a href="#jobs" class="hover:text-white">Browse jobs</a></li><li><a href="#companies" class="hover:text-white">Companies</a></li><li><a href="#how" class="hover:text-white">How it works</a></li></ul>
+                    <ul class="space-y-2"><li><a href="#jobs" class="hover:text-white">Browse jobs</a></li><li><a href="#tips" class="hover:text-white">Career tips</a></li><li><a href="#how" class="hover:text-white">How it works</a></li></ul>
                 </div>
                 <div>
                     <p class="font-semibold text-white mb-3">Employers</p>
@@ -335,7 +415,6 @@
             </div>
         </div>
 
-        <div id="activityHost" class="fixed bottom-6 left-4 z-40 hidden sm:block"></div>
         <div id="toastHost" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50"></div>
 
         <script>
@@ -355,7 +434,7 @@
                 {id: 9, title: 'Part-time Content Writer', company: 'Kopitiam Digital', loc: 'Remote', type: 'Part time', cat: 'Marketing', min: 1800, max: 2600, days: 7, tags: ['Writing', 'Editing'], desc: 'Write blog posts and product guides for a fast-growing local brand. Flexible hours.'}
             ];
 
-            var state = {q: '', loc: '', type: '', cat: 'All', company: '', sort: 'new'};
+            var state = {q: '', loc: '', type: '', cat: 'All', sort: 'new'};
             var saved = {};
 
             function $(id) { return document.getElementById(id); }
@@ -374,24 +453,16 @@
 
             /* ---------- filters setup ---------- */
             (function setup() {
-                var locs = {}, cats = ['All'], companies = {};
+                var locs = {}, cats = ['All'];
                 JOBS.forEach(function (j) {
                     if (j.loc !== 'Remote') locs[j.loc] = 1;
                     if (cats.indexOf(j.cat) < 0) cats.push(j.cat);
-                    companies[j.company] = (companies[j.company] || 0) + 1;
                 });
                 Object.keys(locs).sort().forEach(function (l) { $('locInput').insertAdjacentHTML('beforeend', '<option>' + esc(l) + '</option>'); });
                 $('locInput').insertAdjacentHTML('beforeend', '<option>Remote</option>');
 
                 $('chips').innerHTML = cats.map(function (c) {
                     return '<button class="chip text-sm font-medium px-4 py-2 rounded-full border transition" data-cat="' + esc(c) + '">' + esc(c) + '</button>';
-                }).join('');
-
-                $('companyGrid').innerHTML = Object.keys(companies).map(function (c) {
-                    return '<button class="co text-left bg-slate-50 hover:bg-brand-50 border border-slate-200 hover:border-brand-500 rounded-xl p-4 transition" data-co="' + esc(c) + '">' +
-                        '<span class="w-10 h-10 rounded-lg ' + colorFor(c) + ' text-white grid place-items-center font-bold">' + esc(c.charAt(0)) + '</span>' +
-                        '<p class="mt-3 font-semibold text-sm">' + esc(c) + '</p>' +
-                        '<p class="text-xs text-slate-500">' + companies[c] + (companies[c] > 1 ? ' open roles' : ' open role') + '</p></button>';
                 }).join('');
             })();
 
@@ -403,8 +474,7 @@
                     return (!q || hay.indexOf(q) > -1) &&
                            (!state.loc || j.loc === state.loc) &&
                            (!state.type || j.type === state.type) &&
-                           (state.cat === 'All' || j.cat === state.cat) &&
-                           (!state.company || j.company === state.company);
+                           (state.cat === 'All' || j.cat === state.cat);
                 });
                 list.sort(function (a, b) { return state.sort === 'salary' ? b.max - a.max : a.days - b.days; });
 
@@ -434,14 +504,10 @@
                     '</article>';
                 }).join('');
 
-                // chip + company active styles
+                // active style for the category chips
                 document.querySelectorAll('.chip').forEach(function (c) {
                     var on = c.dataset.cat === state.cat;
                     c.className = 'chip text-sm font-medium px-4 py-2 rounded-full border transition ' + (on ? 'bg-ink text-white border-ink' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-400');
-                });
-                document.querySelectorAll('.co').forEach(function (c) {
-                    c.classList.toggle('ring-2', c.dataset.co === state.company);
-                    c.classList.toggle('ring-brand-500', c.dataset.co === state.company);
                 });
                 $('savedCount').textContent = Object.keys(saved).length;
             }
@@ -495,18 +561,15 @@
                     toast('Application sent to ' + j.company);
                 }
                 else if (t.classList.contains('chip')) { state.cat = t.dataset.cat; render(); }
-                else if (t.classList.contains('co')) {
-                    state.company = state.company === t.dataset.co ? '' : t.dataset.co;
-                    render();
-                    $('jobs').scrollIntoView({behavior: 'smooth'});
-                }
                 else if (t.classList.contains('pop')) {
                     $('qInput').value = t.textContent; state.q = t.textContent; render();
                     $('jobs').scrollIntoView({behavior: 'smooth'});
                 }
             });
             $('modalClose').addEventListener('click', closeModal);
-            document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeModal(); });
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape') { closeModal(); $('profileMenu').classList.add('hidden'); }
+            });
 
             $('heroSearch').addEventListener('submit', function (e) {
                 e.preventDefault();
@@ -519,7 +582,7 @@
             $('typeFilter').addEventListener('change', function () { state.type = this.value; render(); });
             $('sortFilter').addEventListener('change', function () { state.sort = this.value; render(); });
             $('clearBtn').addEventListener('click', function () {
-                state = {q: '', loc: '', type: '', cat: 'All', company: '', sort: 'new'};
+                state = {q: '', loc: '', type: '', cat: 'All', sort: 'new'};
                 $('qInput').value = ''; $('locInput').value = ''; $('typeFilter').value = ''; $('sortFilter').value = 'new';
                 render();
             });
@@ -606,20 +669,6 @@
             var applied = 128;
             setInterval(function () { applied += 1 + Math.floor(Math.random() * 3); $('appliedBadge').textContent = applied + ' applied today'; }, 4000);
 
-            /* ---------- live activity popups ---------- */
-            var NAMES = ['Aisha', 'Daniel', 'Siti', 'Hafiz', 'Mei Ling', 'Arjun', 'Nur', 'Farid'];
-            function activity() {
-                var j = JOBS[Math.floor(Math.random() * JOBS.length)], n = NAMES[Math.floor(Math.random() * NAMES.length)];
-                var el = document.createElement('div');
-                el.className = 'activity flex items-center gap-3 bg-white border border-slate-200 shadow-xl rounded-xl px-4 py-3 max-w-xs';
-                el.innerHTML = '<span class="w-9 h-9 rounded-full bg-brand-50 text-brand-600 grid place-items-center font-bold text-sm">' + esc(n.charAt(0)) + '</span>' +
-                    '<div><p class="text-sm"><strong>' + esc(n) + '</strong> applied to ' + esc(j.title) + '</p><p class="text-xs text-slate-500">' + esc(j.company) + ' &bull; just now</p></div>';
-                $('activityHost').innerHTML = '';
-                $('activityHost').appendChild(el);
-                setTimeout(function () { el.style.transition = 'opacity .4s'; el.style.opacity = 0; }, 4200);
-            }
-            setTimeout(function () { activity(); setInterval(activity, 9000); }, 5000);
-
             /* ---------- scroll progress + reveal on scroll ---------- */
             window.addEventListener('scroll', function () {
                 var h = document.documentElement;
@@ -629,7 +678,7 @@
             var ro = new IntersectionObserver(function (entries) {
                 entries.forEach(function (en) { if (en.isIntersecting) { en.target.classList.add('in'); ro.unobserve(en.target); } });
             }, {threshold: 0.15});
-            document.querySelectorAll('#jobs > div:first-child, #chips, #companies h2, #companies p, #companyGrid .co, #how h2, #how p, #how .grid > div, main > section:last-child > div').forEach(function (el, i) {
+            document.querySelectorAll('#jobs > div:first-child, #chips, #tips .max-w-6xl > h2, #tips .max-w-6xl > p, #tips .tip, #how h2, #how p, #how .grid > div, main > section:last-child > div').forEach(function (el, i) {
                 el.classList.add('reveal');
                 el.style.animationDelay = ((i % 4) * 90) + 'ms';
                 ro.observe(el);
