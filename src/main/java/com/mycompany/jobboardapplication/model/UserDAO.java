@@ -1,0 +1,82 @@
+/*
+ * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
+ * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
+ */
+package com.mycompany.jobboardapplication.model;
+
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+
+/**
+ *
+ * @author Muhammad Danish
+ */
+public class UserDAO {
+    
+    //check if the email already exist or not
+    public boolean emailExist(String email) throws ClassNotFoundException, SQLException {
+        String sql = "SELECT USER_ID FROM USER WHERE EMAIL = ?";
+        Connection conn = DBConnection.getConnection();
+        PreparedStatement ps = conn.prepareStatement(sql);
+        
+        ps.setString(1, email);
+        
+        ResultSet rs = ps.executeQuery();
+        boolean exists = rs.next();
+        
+        rs.close();
+        ps.close();
+        conn.close();
+        
+        return exists;
+    }
+    
+    //register user
+    public boolean registerUser(User user) throws ClassNotFoundException, SQLException {
+        String sql = "INSERT INTO USER (USERNAME, EMAIL, PASSWORD, PHONE_NUMBER, USERTYPE) VALUES (?, ?, ?, ?, ?)";
+        Connection conn = DBConnection.getConnection();
+        PreparedStatement ps = conn.prepareStatement(sql);
+        
+        ps.setString(1, user.getUsername());
+        ps.setString(2, user.getEmail());
+        ps.setString(3, user.getPassword());
+        ps.setString(4, user.getPhoneNumber());
+        ps.setString(5, user.getUserType());
+        
+        int rowsAffected  = ps.executeUpdate();
+        
+        ps.close();
+        conn.close();
+        
+        return rowsAffected > 0;
+    }
+    
+    public User loginUser(String email, String password) throws ClassNotFoundException, SQLException {
+        String sql = "SELECT USER_ID, USERNAME, EMAIL, PHONE_NUMBER, USERTYPE FROM USER WHERE EMAIL = ? AND PASSWORD = ?";
+        Connection conn = DBConnection.getConnection();
+        PreparedStatement ps = conn.prepareStatement(sql);
+        
+        ps.setString(1, email);
+        ps.setString(2, password);
+        
+        ResultSet rs = ps.executeQuery();
+        User user = null;
+        
+        if(rs.next()) {
+            user = new User();
+            user.setUserId(rs.getInt("USER_ID"));
+            user.setUsername(rs.getString("USERNAME"));
+            user.setEmail(rs.getString("EMAIL"));
+            user.setPhoneNumber(rs.getString("PHONE_NUMBER"));
+            user.setUserType(rs.getString("USERTYPE"));
+        }
+        
+        rs.close();
+        ps.close();
+        conn.close();
+        
+        return user;
+    }
+}
