@@ -5,7 +5,7 @@
 package com.mycompany.jobboardapplication.controller;
 
 import com.mycompany.jobboardapplication.model.User;
-import com.mycompany.jobboardapplication.model.UserDAO;
+import com.mycompany.jobboardapplication.dao.UserDAO;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
