@@ -25,6 +25,7 @@ import java.util.logging.Logger;
 public class RegisterServlet extends HttpServlet{
     
     protected void doPost(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
+        //retrieve value from register.jsp
         String username = request.getParameter("username");
         String email = request.getParameter("email");
         String password = request.getParameter("password");
@@ -33,16 +34,21 @@ public class RegisterServlet extends HttpServlet{
         
         UserDAO userDAO = new UserDAO();
         
+        //prevent the email by duplicate
         try {
             if (userDAO.emailExist(email)) {
                 request.setAttribute("error", "Email is already registered.");
                 request.getRequestDispatcher("register.jsp").forward(request, response);
                 return;
             }
+            //hash the password
             String hashedPassword = PasswordUtil.hashPassword(password);
             User newUser = new User(username, email, hashedPassword, phoneNumber, userType);
+            
+            //try to save new user in database
             boolean isRegistered = userDAO.registerUser(newUser);
             
+            //message if the registration succeed or failed
             if (isRegistered) {
                 request.setAttribute("success", "Registration successful! Please log in.");
                 request.getRequestDispatcher("login.jsp").forward(request, response);
@@ -51,6 +57,7 @@ public class RegisterServlet extends HttpServlet{
                 request.getRequestDispatcher("register.jsp").forward(request, response);
             }
         } catch (ClassNotFoundException | SQLException ex) {
+            //error message if the error occur on the sql part
             Logger.getLogger(RegisterServlet.class.getName()).log(Level.SEVERE, null, ex);
             request.setAttribute("error", "Database error: " + ex.getMessage());
             request.getRequestDispatcher("register.jsp").forward(request, response);

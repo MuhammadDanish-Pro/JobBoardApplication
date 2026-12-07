@@ -26,9 +26,11 @@ import java.util.logging.Logger;
 public class LoginServlet extends HttpServlet {
     
     protected void doPost(HttpServletRequest request, HttpServletResponse response) throws IOException, ServletException {
+        //grab email and password only for the login.jsp
         String email = request.getParameter("email");
         String password = request.getParameter("password");
 
+        //make DAO object so we can check database for matching info
         UserDAO userDAO = new UserDAO();
         
         try {
