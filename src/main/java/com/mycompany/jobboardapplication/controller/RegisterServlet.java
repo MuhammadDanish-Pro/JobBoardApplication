@@ -4,6 +4,7 @@
  */
 package com.mycompany.jobboardapplication.controller;
 
+import com.mycompany.jobboardapplication.dao.PasswordUtil;
 import com.mycompany.jobboardapplication.model.User;
 import com.mycompany.jobboardapplication.dao.UserDAO;
 import jakarta.servlet.ServletException;
@@ -38,8 +39,8 @@ public class RegisterServlet extends HttpServlet{
                 request.getRequestDispatcher("register.jsp").forward(request, response);
                 return;
             }
-            
-            User newUser = new User(username, email, password, phoneNumber, userType);
+            String hashedPassword = PasswordUtil.hashPassword(password);
+            User newUser = new User(username, email, hashedPassword, phoneNumber, userType);
             boolean isRegistered = userDAO.registerUser(newUser);
             
             if (isRegistered) {

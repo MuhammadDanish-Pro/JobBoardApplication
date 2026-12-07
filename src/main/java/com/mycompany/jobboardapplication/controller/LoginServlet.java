@@ -4,6 +4,7 @@
  */
 package com.mycompany.jobboardapplication.controller;
 
+import com.mycompany.jobboardapplication.dao.PasswordUtil;
 import com.mycompany.jobboardapplication.model.User;
 import com.mycompany.jobboardapplication.dao.UserDAO;
 import jakarta.servlet.ServletException;
@@ -31,7 +32,8 @@ public class LoginServlet extends HttpServlet {
         UserDAO userDAO = new UserDAO();
         
         try {
-            User user = userDAO.loginUser(email, password);
+            String hashedPassword = PasswordUtil.hashPassword(password);
+            User user = userDAO.loginUser(email, hashedPassword);
 
             if (user != null) {
                 HttpSession session = request.getSession();
