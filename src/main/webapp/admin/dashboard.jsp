@@ -5,6 +5,20 @@
 --%>
 
 <%@page contentType="text/html" pageEncoding="UTF-8"%>
+<%@page import="com.mycompany.jobboardapplication.model.User"%>
+<%
+    //prevent from the user to change the url to access admin page
+    User loggedInUser = (User) session.getAttribute("loggedInUser");
+    if (loggedInUser == null) {
+        response.sendRedirect(request.getContextPath() + "/login.jsp"); //no one login so push back to login
+        return;
+    }
+    //if the user login other than admin, then show the error page
+    if (!"ADMIN".equalsIgnoreCase(loggedInUser.getUserType())) {
+        response.sendError(HttpServletResponse.SC_FORBIDDEN, "Access denied: Admin privileges required.");
+        return;
+    }
+%>
 <!DOCTYPE html>
 <html>
     <head>
