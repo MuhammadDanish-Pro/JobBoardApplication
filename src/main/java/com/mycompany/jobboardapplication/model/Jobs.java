@@ -13,14 +13,14 @@ public class Jobs {
     private int jobsId;
     private String title;
     private String description;
-    private Double salary;
+    private double salary;
     private String type;
     private int employerId;
 
     public Jobs() {
     }
 
-    public Jobs(String title, String description, Double salary, String type, int employerId) {
+    public Jobs(String title, String description, double salary, String type, int employerId) {
         this.title = title;
         this.description = description;
         this.salary = salary;
@@ -52,11 +52,11 @@ public class Jobs {
         this.description = description;
     }
 
-    public Double getSalary() {
+    public double getSalary() {
         return salary;
     }
 
-    public void setSalary(Double salary) {
+    public void setSalary(double salary) {
         this.salary = salary;
     }
 
