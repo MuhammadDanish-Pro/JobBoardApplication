@@ -1,11 +1,57 @@
 <%-- 
     Document   : homepage
-    Created on : Dec 2, 2026, 9:16:48 PM
     Author     : Muhammad Danish
+    Jobs, saved jobs and applied jobs now come from the database.
+    Job list shows 6 jobs per page with numbered pagination.
 --%>
 
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
+<%@ page import="java.util.*, java.math.BigDecimal" %>
 <%@ page import="com.mycompany.jobboardapplication.model.User" %>
+<%@ page import="com.mycompany.jobboardapplication.dao.JobDAO" %>
+<%@ page import="com.mycompany.jobboardapplication.dao.SavedJobDAO" %>
+<%@ page import="com.mycompany.jobboardapplication.dao.ApplicationDAO" %>
+<%!
+    String h(String s) {
+        if (s == null) return "";
+        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
+    }
+
+    // JSON string literal that is also safe inside a <script> block
+    String js(String s) {
+        if (s == null) return "\"\"";
+        StringBuilder sb = new StringBuilder("\"");
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            switch (c) {
+                case '"': sb.append("\\\""); break;
+                case '\\': sb.append("\\\\"); break;
+                case '\n': sb.append("\\n"); break;
+                case '\r': sb.append("\\r"); break;
+                case '\t': sb.append("\\t"); break;
+                case '<': sb.append("\\u003c"); break;
+                case '>': sb.append("\\u003e"); break;
+                case '&': sb.append("\\u0026"); break;
+                default:
+                    if (c < 0x20 || c == 0x2028 || c == 0x2029) sb.append(String.format("\\u%04x", (int) c));
+                    else sb.append(c);
+            }
+        }
+        return sb.append('"').toString();
+    }
+
+    String typeLabel(String t) {
+        if (t == null) return "";
+        switch (t) {
+            case "FULL_TIME": return "Full time";
+            case "PART_TIME": return "Part time";
+            case "CONTRACT": return "Contract";
+            case "INTERNSHIP": return "Internship";
+            case "FREELANCE": return "Freelance";
+            default: return t;
+        }
+    }
+%>
 <%
     User loggedInUser = (User) session.getAttribute("loggedInUser");
     if (loggedInUser == null) {
@@ -42,6 +88,42 @@
         dashboardLabel = "My dashboard";
         dashboardUrl = ctx + "/jobSeeker/dashboard.jsp";
     }
+
+    // ---------- JOBS FROM THE DATABASE ----------
+    List<Map<String, Object>> jobs = new ArrayList<>();
+    Set<Integer> savedIds = new HashSet<>();
+    Set<Integer> appliedIds = new HashSet<>();
+    String dbError = null;
+    try {
+        jobs = new JobDAO().getAllJobs();
+        if ("JOB_SEEKER".equalsIgnoreCase(role)) {
+            savedIds = new SavedJobDAO().getSavedJobIds(loggedInUser.getUserId());
+            appliedIds = new ApplicationDAO().getAppliedJobIds(loggedInUser.getUserId());
+        }
+    } catch (Exception e) {
+        dbError = e.getMessage();
+    }
+
+    Set<String> companies = new LinkedHashSet<>();
+    StringBuilder jobsJson = new StringBuilder("[");
+    for (int i = 0; i < jobs.size(); i++) {
+        Map<String, Object> j = jobs.get(i);
+        int id = (Integer) j.get("jobId");
+        BigDecimal sal = (BigDecimal) j.get("salary");
+        String company = (String) j.get("company");
+        companies.add(company);
+        if (i > 0) jobsJson.append(',');
+        jobsJson.append("{\"id\":").append(id)
+                .append(",\"title\":").append(js((String) j.get("title")))
+                .append(",\"company\":").append(js(company))
+                .append(",\"type\":").append(js(typeLabel((String) j.get("type"))))
+                .append(",\"salary\":").append(sal == null ? "null" : sal.toPlainString())
+                .append(",\"desc\":").append(js((String) j.get("description")))
+                .append(",\"saved\":").append(savedIds.contains(id))
+                .append(",\"applied\":").append(appliedIds.contains(id))
+                .append('}');
+    }
+    jobsJson.append(']');
 
     // ---------- CAREER TIPS (different for employers and everyone else) ----------
     String tipsTitle;
@@ -154,29 +236,29 @@
                 </nav>
 
                 <div class="flex items-center gap-3">
-                    <a href="#jobs" class="hidden sm:flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-brand-600" title="Saved jobs">
+                    <a id="savedLink" href="#jobs" class="hidden sm:flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-brand-600" title="Show only my saved jobs">
                         Saved
                         <span id="savedCount" class="min-w-[1.4rem] text-center text-xs font-bold bg-brand-50 text-brand-600 rounded-full px-1.5 py-0.5">0</span>
                     </a>
 
                     <div class="relative">
                         <button id="profileBtn" class="flex items-center gap-2 pl-1 pr-3 py-1 rounded-full border border-slate-200 hover:border-slate-300 bg-white transition" aria-haspopup="true" aria-expanded="false">
-                            <span class="w-8 h-8 rounded-full bg-brand-500 text-white grid place-items-center text-sm font-bold"><%= initial %></span>
-                            <span class="hidden sm:block text-sm font-semibold"><%= uname %></span>
+                            <span class="w-8 h-8 rounded-full bg-brand-500 text-white grid place-items-center text-sm font-bold"><%= h(initial) %></span>
+                            <span class="hidden sm:block text-sm font-semibold"><%= h(uname) %></span>
                         </button>
                         <div id="profileMenu" class="hidden absolute right-0 mt-2 w-72 bg-white rounded-xl shadow-xl border border-slate-200 overflow-hidden">
                             <div class="p-4 border-b border-slate-100">
                                 <div class="flex items-center gap-3">
-                                    <span class="w-11 h-11 rounded-full bg-brand-500 text-white grid place-items-center font-bold"><%= initial %></span>
+                                    <span class="w-11 h-11 rounded-full bg-brand-500 text-white grid place-items-center font-bold"><%= h(initial) %></span>
                                     <div class="min-w-0">
-                                        <p class="font-semibold truncate"><%= uname %></p>
+                                        <p class="font-semibold truncate"><%= h(uname) %></p>
                                         <span class="inline-block mt-0.5 px-2 py-0.5 text-xs rounded-full bg-brand-50 text-brand-700 font-semibold"><%= roleLabel %></span>
                                     </div>
                                 </div>
                                 <p class="mt-4 text-xs text-slate-500">Email</p>
-                                <p class="text-sm break-all"><%= email %></p>
+                                <p class="text-sm break-all"><%= h(email) %></p>
                                 <p class="mt-2 text-xs text-slate-500">Phone</p>
-                                <p class="text-sm"><%= phone %></p>
+                                <p class="text-sm"><%= h(phone) %></p>
                             </div>
                             <div class="p-2">
                                 <a href="<%= dashboardUrl %>"
@@ -235,13 +317,7 @@
                         <form id="heroSearch" class="mt-8 bg-white rounded-2xl p-2 shadow-2xl flex flex-col sm:flex-row gap-2 text-ink" autocomplete="off">
                             <label class="flex-1 flex items-center gap-2 px-3 rounded-xl hover:bg-slate-50">
                                 <svg class="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M21 21l-4-4"/></svg>
-                                <input id="qInput" type="text" placeholder="Job title or skill" class="w-full py-3 bg-transparent outline-none text-sm" aria-label="Job title or skill">
-                            </label>
-                            <label class="flex-1 flex items-center gap-2 px-3 rounded-xl hover:bg-slate-50 sm:border-l border-slate-200">
-                                <svg class="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11a7 7 0 10-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
-                                <select id="locInput" class="w-full py-3 bg-transparent outline-none text-sm" aria-label="Location">
-                                    <option value="">All locations</option>
-                                </select>
+                                <input id="qInput" type="text" placeholder="Job title or company" class="w-full py-3 bg-transparent outline-none text-sm" aria-label="Job title or company">
                             </label>
                             <button type="submit" class="bg-brand-500 hover:bg-brand-600 active:scale-[.98] transition text-white font-semibold text-sm px-6 py-3 rounded-xl">
                                 Search jobs
@@ -257,7 +333,7 @@
                         </p>
                     </div>
 
-                    <!-- Floating preview cards -->
+                    <!-- Floating preview cards (filled from the real jobs) -->
                     <div class="relative hidden lg:block h-[420px]">
                         <div id="hc0" class="hc floaty absolute top-0 left-6 w-72 bg-white text-ink rounded-2xl p-4 shadow-2xl"></div>
                         <div id="hc1" class="hc floaty d2 absolute top-36 right-0 w-72 bg-white text-ink rounded-2xl p-4 shadow-2xl"></div>
@@ -271,33 +347,36 @@
                 <!-- Stats -->
                 <div class="border-t border-white/10">
                     <div class="max-w-6xl mx-auto px-4 py-6 grid grid-cols-2 md:grid-cols-4 gap-6 text-center md:text-left">
-                        <div><p class="text-3xl font-extrabold"><span class="count" data-to="1280">0</span>+</p><p class="text-sm text-slate-400">Open positions</p></div>
-                        <div><p class="text-3xl font-extrabold"><span class="count" data-to="340">0</span>+</p><p class="text-sm text-slate-400">Hiring companies</p></div>
+                        <div><p class="text-3xl font-extrabold"><span class="count" data-to="<%= jobs.size() %>">0</span></p><p class="text-sm text-slate-400">Open positions</p></div>
+                        <div><p class="text-3xl font-extrabold"><span class="count" data-to="<%= companies.size() %>">0</span></p><p class="text-sm text-slate-400">Hiring companies</p></div>
                         <div><p class="text-3xl font-extrabold"><span class="count" data-to="9600">0</span>+</p><p class="text-sm text-slate-400">Registered job seekers</p></div>
                         <div><p class="text-3xl font-extrabold"><span class="count" data-to="870">0</span></p><p class="text-sm text-slate-400">Hired this month</p></div>
                     </div>
                 </div>
             </section>
 
-            <!-- COMPANY MARQUEE -->
+            <!-- COMPANY MARQUEE (real companies) -->
+            <% if (!companies.isEmpty()) { %>
             <section class="bg-white border-b border-slate-200 py-6 overflow-hidden marquee" aria-label="Companies hiring now">
                 <div class="marquee-track flex gap-12 text-slate-400 font-bold text-lg whitespace-nowrap">
-                    <span>Nexa Labs</span><span>Pixelhaus</span><span>Southbank Group</span><span>Orbit Pay</span><span>GreenGrid</span><span>Kopitiam Digital</span><span>Harbor Health</span><span>Bluewave</span>
-                    <span>Nexa Labs</span><span>Pixelhaus</span><span>Southbank Group</span><span>Orbit Pay</span><span>GreenGrid</span><span>Kopitiam Digital</span><span>Harbor Health</span><span>Bluewave</span>
+                    <% for (int rep = 0; rep < 2; rep++) {
+                           for (String c : companies) { %><span><%= h(c) %></span><% }
+                       } %>
                 </div>
             </section>
+            <% } %>
 
             <!-- JOB LISTINGS -->
             <section id="jobs" class="max-w-6xl mx-auto px-4 py-16 scroll-mt-16">
                 <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
                     <div>
                         <h2 class="text-3xl font-extrabold tracking-tight">Latest job openings</h2>
-                        <p class="mt-1 text-slate-600">Showing <span id="resultCount" class="font-semibold text-ink">0</span> jobs that match your search.</p>
+                        <p class="mt-1 text-slate-600">Showing <span id="resultCount" class="font-semibold text-ink">0</span> jobs<span id="savedNote"></span>.</p>
                     </div>
                     <div class="flex gap-2">
                         <select id="typeFilter" class="text-sm bg-white border border-slate-200 rounded-lg px-3 py-2" aria-label="Job type">
                             <option value="">All job types</option>
-                            <option>Full time</option><option>Part time</option><option>Contract</option><option>Remote</option><option>Internship</option>
+                            <option>Full time</option><option>Part time</option><option>Contract</option><option>Internship</option><option>Freelance</option>
                         </select>
                         <select id="sortFilter" class="text-sm bg-white border border-slate-200 rounded-lg px-3 py-2" aria-label="Sort">
                             <option value="new">Newest first</option>
@@ -306,12 +385,17 @@
                     </div>
                 </div>
 
-                <div id="chips" class="mt-6 flex flex-wrap gap-2"></div>
+                <% if (dbError != null) { %>
+                    <div class="mt-6 p-4 rounded-xl bg-red-50 text-red-700 text-sm">Could not load jobs: <%= h(dbError) %></div>
+                <% } %>
 
                 <div id="jobGrid" class="mt-8 grid md:grid-cols-2 gap-5"></div>
 
+                <!-- PAGINATION -->
+                <nav id="pager" class="hidden mt-8 flex flex-wrap items-center justify-center gap-2" aria-label="Job pages"></nav>
+
                 <div id="emptyState" class="hidden mt-8 text-center bg-white border border-dashed border-slate-300 rounded-2xl py-14">
-                    <p class="font-semibold">No jobs match your filters</p>
+                    <p id="emptyTitle" class="font-semibold">No jobs match your filters</p>
                     <p class="text-sm text-slate-500 mt-1">Try a different keyword or clear the filters.</p>
                     <button id="clearBtn" class="mt-4 text-sm font-semibold bg-brand-500 hover:bg-brand-600 text-white px-4 py-2 rounded-lg transition">Clear filters</button>
                 </div>
@@ -349,7 +433,7 @@
                     <div class="bg-white rounded-2xl border border-slate-200 p-6 hover:border-brand-500 transition">
                         <span class="w-10 h-10 rounded-full bg-brand-50 text-brand-600 font-bold grid place-items-center">2</span>
                         <h3 class="mt-4 font-bold text-lg">Search and save jobs</h3>
-                        <p class="mt-1 text-sm text-slate-600">Filter by role, location, and type, then save the ones worth a closer look.</p>
+                        <p class="mt-1 text-sm text-slate-600">Filter by role and type, then save the ones worth a closer look.</p>
                     </div>
                     <div class="bg-white rounded-2xl border border-slate-200 p-6 hover:border-brand-500 transition">
                         <span class="w-10 h-10 rounded-full bg-brand-50 text-brand-600 font-bold grid place-items-center">3</span>
@@ -420,28 +504,24 @@
         <script>
             // NOTE: string concatenation is used instead of template literals so JSP EL does not interfere.
             var userType = "<%= role %>".toUpperCase();
+            var CTX = <%= js(ctx) %>;
             var COLORS = ['bg-brand-500', 'bg-mint', 'bg-amber-500', 'bg-rose-500', 'bg-violet-500', 'bg-cyan-600'];
 
-            var JOBS = [
-                {id: 1, title: 'Frontend Developer', company: 'Nexa Labs', loc: 'Kuala Lumpur', type: 'Full time', cat: 'Engineering', min: 5000, max: 8000, days: 0, tags: ['React', 'Tailwind', 'REST'], desc: 'Build fast, accessible interfaces for a growing SaaS product. You will work closely with designers and backend engineers.'},
-                {id: 2, title: 'Product Designer', company: 'Pixelhaus', loc: 'Remote', type: 'Remote', cat: 'Design', min: 4000, max: 7000, days: 1, tags: ['Figma', 'Research', 'Prototyping'], desc: 'Own the design of key product flows from first sketch to shipped feature, backed by user research.'},
-                {id: 3, title: 'Data Analyst', company: 'Southbank Group', loc: 'Penang', type: 'Contract', cat: 'Finance', min: 4000, max: 6000, days: 2, tags: ['SQL', 'Excel', 'Power BI'], desc: 'Turn raw business data into clear dashboards and recommendations for the finance leadership team.'},
-                {id: 4, title: 'Java Backend Engineer', company: 'Orbit Pay', loc: 'Kuala Lumpur', type: 'Full time', cat: 'Engineering', min: 6500, max: 10000, days: 2, tags: ['Java', 'JSP', 'MySQL'], desc: 'Design and maintain secure payment services. Experience with servlets and relational databases is a plus.'},
-                {id: 5, title: 'Digital Marketing Executive', company: 'Kopitiam Digital', loc: 'Johor Bahru', type: 'Full time', cat: 'Marketing', min: 3200, max: 4800, days: 3, tags: ['SEO', 'Ads', 'Content'], desc: 'Plan and run campaigns across search, social, and email, then report on what actually moved the numbers.'},
-                {id: 6, title: 'Customer Support Specialist', company: 'Harbor Health', loc: 'Remote', type: 'Remote', cat: 'Support', min: 2800, max: 4000, days: 4, tags: ['Communication', 'CRM'], desc: 'Help patients and partners through chat and email with clear, friendly answers.'},
-                {id: 7, title: 'UI Design Intern', company: 'Bluewave', loc: 'Kota Bharu', type: 'Internship', cat: 'Design', min: 1000, max: 1500, days: 5, tags: ['Figma', 'Learning'], desc: 'Support the design team on real projects while learning from senior designers. Six month placement.'},
-                {id: 8, title: 'Full Stack Developer', company: 'GreenGrid', loc: 'Kuala Terengganu', type: 'Full time', cat: 'Engineering', min: 5500, max: 9000, days: 6, tags: ['Node.js', 'React', 'PostgreSQL'], desc: 'Ship features end to end for an energy monitoring platform used by factories across the region.'},
-                {id: 9, title: 'Part-time Content Writer', company: 'Kopitiam Digital', loc: 'Remote', type: 'Part time', cat: 'Marketing', min: 1800, max: 2600, days: 7, tags: ['Writing', 'Editing'], desc: 'Write blog posts and product guides for a fast-growing local brand. Flexible hours.'}
-            ];
+            // Real jobs from the database. "saved" and "applied" are true for the logged-in job seeker.
+            var JOBS = <%= jobsJson.toString() %>;
 
-            var state = {q: '', loc: '', type: '', cat: 'All', sort: 'new'};
-            var saved = {};
+            // Jobs per page. Change this number to show more or fewer jobs on each page.
+            var PAGE = 6;
+            var state = {q: '', type: '', sort: 'new', savedOnly: false, page: 1};
 
             function $(id) { return document.getElementById(id); }
             function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); }
             function colorFor(name) { var n = 0; for (var i = 0; i < name.length; i++) n += name.charCodeAt(i); return COLORS[n % COLORS.length]; }
-            function ago(d) { return d === 0 ? 'Today' : d === 1 ? 'Yesterday' : d + ' days ago'; }
-            function money(n) { return 'RM ' + n.toLocaleString('en-US'); }
+            function money(n) { return 'RM ' + Number(n).toLocaleString('en-US'); }
+            function salaryText(j) { return j.salary == null ? 'Salary not disclosed' : money(j.salary) + ' / month'; }
+            function findJob(id) { return JOBS.filter(function (x) { return x.id === id; })[0]; }
+            function savedTotal() { return JOBS.filter(function (j) { return j.saved; }).length; }
+            function applyUrl(id) { return CTX + '/ApplyServlet?jobId=' + id; }
 
             function toast(msg) {
                 var el = document.createElement('div');
@@ -451,101 +531,125 @@
                 setTimeout(function () { el.remove(); }, 2600);
             }
 
-            /* ---------- filters setup ---------- */
-            (function setup() {
-                var locs = {}, cats = ['All'];
-                JOBS.forEach(function (j) {
-                    if (j.loc !== 'Remote') locs[j.loc] = 1;
-                    if (cats.indexOf(j.cat) < 0) cats.push(j.cat);
+            /* ---------- pagination buttons ---------- */
+            function renderPager(total) {
+                var wrap = $('pager');
+                wrap.classList.toggle('hidden', total <= 1);
+                if (total <= 1) { wrap.innerHTML = ''; return; }
+                var cur = state.page, nums = [];
+                for (var p = 1; p <= total; p++) {
+                    if (p === 1 || p === total || Math.abs(p - cur) <= 1) nums.push(p);
+                    else if (nums[nums.length - 1] !== '...') nums.push('...');
+                }
+                var base = 'pg min-w-[2.5rem] h-10 px-3 rounded-lg text-sm font-semibold border transition ';
+                var html = '<button class="' + base + 'border-slate-200 bg-white hover:border-brand-500 disabled:opacity-40 disabled:pointer-events-none" data-page="' + (cur - 1) + '"' + (cur === 1 ? ' disabled' : '') + '>Prev</button>';
+                nums.forEach(function (n) {
+                    if (n === '...') {
+                        html += '<span class="px-1 text-slate-400">...</span>';
+                    } else {
+                        html += '<button class="' + base + (n === cur ? 'bg-brand-500 border-brand-500 text-white' : 'border-slate-200 bg-white hover:border-brand-500') + '" data-page="' + n + '"' + (n === cur ? ' aria-current="page"' : '') + '>' + n + '</button>';
+                    }
                 });
-                Object.keys(locs).sort().forEach(function (l) { $('locInput').insertAdjacentHTML('beforeend', '<option>' + esc(l) + '</option>'); });
-                $('locInput').insertAdjacentHTML('beforeend', '<option>Remote</option>');
-
-                $('chips').innerHTML = cats.map(function (c) {
-                    return '<button class="chip text-sm font-medium px-4 py-2 rounded-full border transition" data-cat="' + esc(c) + '">' + esc(c) + '</button>';
-                }).join('');
-            })();
+                html += '<button class="' + base + 'border-slate-200 bg-white hover:border-brand-500 disabled:opacity-40 disabled:pointer-events-none" data-page="' + (cur + 1) + '"' + (cur === total ? ' disabled' : '') + '>Next</button>';
+                wrap.innerHTML = html;
+            }
 
             /* ---------- render ---------- */
             function render() {
                 var q = state.q.toLowerCase();
                 var list = JOBS.filter(function (j) {
-                    var hay = (j.title + ' ' + j.company + ' ' + j.cat + ' ' + j.tags.join(' ')).toLowerCase();
+                    var hay = (j.title + ' ' + j.company + ' ' + j.type).toLowerCase();
                     return (!q || hay.indexOf(q) > -1) &&
-                           (!state.loc || j.loc === state.loc) &&
                            (!state.type || j.type === state.type) &&
-                           (state.cat === 'All' || j.cat === state.cat);
+                           (!state.savedOnly || j.saved);
                 });
-                list.sort(function (a, b) { return state.sort === 'salary' ? b.max - a.max : a.days - b.days; });
+                list.sort(function (a, b) {
+                    return state.sort === 'salary' ? (b.salary || 0) - (a.salary || 0) : b.id - a.id;
+                });
 
                 $('resultCount').textContent = list.length;
+
+                // Only show the jobs that belong to the current page
+                var totalPages = Math.max(1, Math.ceil(list.length / PAGE));
+                if (state.page > totalPages) state.page = totalPages;
+                var shown = list.slice((state.page - 1) * PAGE, state.page * PAGE);
+                renderPager(totalPages);
+
+                $('savedNote').textContent = state.savedOnly ? ' from your saved list' : '';
+                $('emptyTitle').textContent = JOBS.length === 0 ? 'No jobs have been posted yet' : (state.savedOnly ? 'You have no saved jobs here' : 'No jobs match your filters');
                 $('emptyState').classList.toggle('hidden', list.length > 0);
 
-                $('jobGrid').innerHTML = list.map(function (j, i) {
-                    var isSaved = !!saved[j.id];
-                    return '<article class="job-card group bg-white border border-slate-200 hover:border-brand-500 hover:shadow-xl hover:-translate-y-1 rounded-2xl p-5 transition" style="animation-delay:' + (i * 50) + 'ms">' +
+                $('jobGrid').innerHTML = shown.map(function (j, i) {
+                    return '<article class="job-card group bg-white border border-slate-200 hover:border-brand-500 hover:shadow-xl hover:-translate-y-1 rounded-2xl p-5 transition" style="animation-delay:' + (Math.min(i, 8) * 50) + 'ms">' +
                         '<div class="flex items-start justify-between gap-3">' +
                             '<div class="flex items-center gap-3">' +
                                 '<span class="w-11 h-11 rounded-xl ' + colorFor(j.company) + ' text-white grid place-items-center font-bold">' + esc(j.company.charAt(0)) + '</span>' +
-                                '<div><h3 class="font-bold leading-tight">' + esc(j.title) + '</h3><p class="text-sm text-slate-500">' + esc(j.company) + ' &bull; ' + esc(j.loc) + '</p></div>' +
+                                '<div><h3 class="font-bold leading-tight">' + esc(j.title) + '</h3><p class="text-sm text-slate-500">' + esc(j.company) + '</p></div>' +
                             '</div>' +
-                            '<button class="save p-2 rounded-lg hover:bg-slate-100 transition ' + (isSaved ? 'text-brand-600' : 'text-slate-400') + '" data-id="' + j.id + '" aria-label="Save job" aria-pressed="' + isSaved + '">' +
-                                '<svg class="w-5 h-5" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="' + (isSaved ? 'currentColor' : 'none') + '"><path stroke-linejoin="round" d="M6 4h12v17l-6-4-6 4z"/></svg>' +
+                            '<button class="save p-2 rounded-lg hover:bg-slate-100 transition ' + (j.saved ? 'text-brand-600' : 'text-slate-400') + '" data-id="' + j.id + '" aria-label="Save job" aria-pressed="' + j.saved + '">' +
+                                '<svg class="w-5 h-5" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="' + (j.saved ? 'currentColor' : 'none') + '"><path stroke-linejoin="round" d="M6 4h12v17l-6-4-6 4z"/></svg>' +
                             '</button>' +
                         '</div>' +
                         '<p class="mt-3 text-sm text-slate-600 clamp-2">' + esc(j.desc) + '</p>' +
-                        '<div class="mt-3 flex flex-wrap gap-2">' +
-                            j.tags.map(function (t) { return '<span class="text-xs px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">' + esc(t) + '</span>'; }).join('') +
-                        '</div>' +
                         '<div class="mt-4 pt-4 border-t border-slate-100 flex items-center justify-between">' +
-                            '<div><p class="text-sm font-bold">' + money(j.min) + ' - ' + money(j.max) + '</p><p class="text-xs text-slate-500">' + esc(j.type) + ' &bull; ' + ago(j.days) + '</p></div>' +
+                            '<div><p class="text-sm font-bold">' + esc(salaryText(j)) + '</p><p class="text-xs text-slate-500">' + esc(j.type) + (j.applied ? ' &bull; <span class="text-mint font-semibold">Applied</span>' : '') + '</p></div>' +
                             '<button class="view text-sm font-semibold text-brand-600 hover:text-white hover:bg-brand-500 border border-brand-500 px-4 py-2 rounded-lg transition" data-id="' + j.id + '">View details</button>' +
                         '</div>' +
                     '</article>';
                 }).join('');
 
-                // active style for the category chips
-                document.querySelectorAll('.chip').forEach(function (c) {
-                    var on = c.dataset.cat === state.cat;
-                    c.className = 'chip text-sm font-medium px-4 py-2 rounded-full border transition ' + (on ? 'bg-ink text-white border-ink' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-400');
-                });
-                $('savedCount').textContent = Object.keys(saved).length;
+                $('savedCount').textContent = savedTotal();
+                $('savedLink').classList.toggle('text-brand-600', state.savedOnly);
             }
 
             /* ---------- modal ---------- */
             function openJob(id) {
-                var j = JOBS.filter(function (x) { return x.id === id; })[0];
+                var j = findJob(id);
                 if (!j) return;
-                var canApply = userType !== 'EMPLOYER' && userType !== 'ADMIN';
+                var isSeeker = userType === 'JOB_SEEKER';
+                var action;
+                if (!isSeeker) {
+                    action = '<p class="flex-1 text-sm text-slate-500 bg-slate-50 rounded-xl p-3">Applications are available to job seeker accounts.</p>';
+                } else if (j.applied) {
+                    action = '<p class="flex-1 text-center text-sm font-semibold text-mint bg-emerald-50 rounded-xl py-3">You have applied for this job</p>';
+                } else {
+                    action = '<a href="' + applyUrl(j.id) + '" class="flex-1 text-center bg-brand-500 hover:bg-brand-600 active:scale-[.98] text-white font-semibold py-3 rounded-xl transition">Apply now</a>';
+                }
                 $('modalBody').innerHTML =
                     '<div class="flex items-center gap-3 pr-8">' +
                         '<span class="w-12 h-12 rounded-xl ' + colorFor(j.company) + ' text-white grid place-items-center font-bold text-lg">' + esc(j.company.charAt(0)) + '</span>' +
-                        '<div><h3 class="text-xl font-extrabold leading-tight">' + esc(j.title) + '</h3><p class="text-sm text-slate-500">' + esc(j.company) + ' &bull; ' + esc(j.loc) + '</p></div>' +
+                        '<div><h3 class="text-xl font-extrabold leading-tight">' + esc(j.title) + '</h3><p class="text-sm text-slate-500">' + esc(j.company) + '</p></div>' +
                     '</div>' +
-                    '<div class="mt-5 grid grid-cols-3 gap-3 text-center">' +
-                        '<div class="bg-slate-50 rounded-xl p-3"><p class="text-xs text-slate-500">Salary</p><p class="text-sm font-bold">' + money(j.min) + '+</p></div>' +
+                    '<div class="mt-5 grid grid-cols-2 gap-3 text-center">' +
+                        '<div class="bg-slate-50 rounded-xl p-3"><p class="text-xs text-slate-500">Salary</p><p class="text-sm font-bold">' + esc(salaryText(j)) + '</p></div>' +
                         '<div class="bg-slate-50 rounded-xl p-3"><p class="text-xs text-slate-500">Type</p><p class="text-sm font-bold">' + esc(j.type) + '</p></div>' +
-                        '<div class="bg-slate-50 rounded-xl p-3"><p class="text-xs text-slate-500">Posted</p><p class="text-sm font-bold">' + ago(j.days) + '</p></div>' +
                     '</div>' +
                     '<h4 class="mt-5 font-bold">About the role</h4>' +
-                    '<p class="mt-1 text-sm text-slate-600 leading-relaxed">' + esc(j.desc) + '</p>' +
-                    '<h4 class="mt-5 font-bold">Skills</h4>' +
-                    '<div class="mt-2 flex flex-wrap gap-2">' + j.tags.map(function (t) { return '<span class="text-xs px-2.5 py-1 rounded-full bg-brand-50 text-brand-700 font-medium">' + esc(t) + '</span>'; }).join('') + '</div>' +
-                    '<div class="mt-6 flex gap-3">' +
-                        (canApply
-                            ? '<button class="apply flex-1 bg-brand-500 hover:bg-brand-600 active:scale-[.98] text-white font-semibold py-3 rounded-xl transition" data-id="' + j.id + '">Apply now</button>'
-                            : '<p class="flex-1 text-sm text-slate-500 bg-slate-50 rounded-xl p-3">Applications are available to job seeker accounts.</p>') +
-                        '<button class="save-m border border-slate-200 hover:border-slate-400 font-semibold px-5 rounded-xl transition" data-id="' + j.id + '">' + (saved[j.id] ? 'Saved' : 'Save') + '</button>' +
+                    '<p class="mt-1 text-sm text-slate-600 leading-relaxed whitespace-pre-line">' + esc(j.desc) + '</p>' +
+                    '<div class="mt-6 flex gap-3">' + action +
+                        (isSeeker ? '<button class="save-m border border-slate-200 hover:border-slate-400 font-semibold px-5 rounded-xl transition" data-id="' + j.id + '">' + (j.saved ? 'Saved' : 'Save') + '</button>' : '') +
                     '</div>';
                 $('modal').classList.remove('hidden');
                 document.body.classList.add('overflow-hidden');
             }
             function closeModal() { $('modal').classList.add('hidden'); document.body.classList.remove('overflow-hidden'); }
 
+            /* ---------- save / unsave (stored in the job_saved table) ---------- */
             function toggleSave(id) {
-                if (saved[id]) { delete saved[id]; toast('Removed from saved jobs'); }
-                else { saved[id] = true; toast('Job saved'); }
-                render();
+                if (userType !== 'JOB_SEEKER') { toast('Only job seeker accounts can save jobs'); return Promise.resolve(); }
+                return fetch(CTX + '/SaveJobServlet', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+                    body: 'jobId=' + encodeURIComponent(id),
+                    credentials: 'same-origin'
+                }).then(function (r) {
+                    return r.json().then(function (data) { return {ok: r.ok, data: data}; });
+                }).then(function (res) {
+                    if (!res.ok) { toast(res.data.error || 'Could not save this job'); return; }
+                    findJob(id).saved = res.data.saved;
+                    toast(res.data.saved ? 'Job saved' : 'Removed from saved jobs');
+                    render();
+                }).catch(function () { toast('Could not reach the server'); });
             }
 
             /* ---------- events ---------- */
@@ -554,15 +658,29 @@
                 if (!t) { if (e.target === $('modal')) closeModal(); return; }
                 if (t.classList.contains('save')) toggleSave(+t.dataset.id);
                 else if (t.classList.contains('view')) openJob(+t.dataset.id);
-                else if (t.classList.contains('save-m')) { toggleSave(+t.dataset.id); t.textContent = saved[t.dataset.id] ? 'Saved' : 'Save'; }
-                else if (t.classList.contains('apply')) {
-                    var j = JOBS.filter(function (x) { return x.id === +t.dataset.id; })[0];
-                    closeModal();
-                    toast('Application sent to ' + j.company);
+                else if (t.classList.contains('save-m')) {
+                    toggleSave(+t.dataset.id).then(function () {
+                        var j = findJob(+t.dataset.id);
+                        if (j) t.textContent = j.saved ? 'Saved' : 'Save';
+                    });
                 }
-                else if (t.classList.contains('chip')) { state.cat = t.dataset.cat; render(); }
+                else if (t.id === 'savedLink') {
+                    e.preventDefault();
+                    if (userType !== 'JOB_SEEKER') { toast('Only job seeker accounts can save jobs'); return; }
+                    state.savedOnly = !state.savedOnly;
+                    state.page = 1;
+                    render();
+                    $('jobs').scrollIntoView({behavior: 'smooth'});
+                }
                 else if (t.classList.contains('pop')) {
-                    $('qInput').value = t.textContent; state.q = t.textContent; render();
+                    $('qInput').value = t.textContent; state.q = t.textContent;
+                    state.page = 1;
+                    render();
+                    $('jobs').scrollIntoView({behavior: 'smooth'});
+                }
+                else if (t.classList.contains('pg')) {
+                    state.page = +t.dataset.page;
+                    render();
                     $('jobs').scrollIntoView({behavior: 'smooth'});
                 }
             });
@@ -574,16 +692,16 @@
             $('heroSearch').addEventListener('submit', function (e) {
                 e.preventDefault();
                 state.q = $('qInput').value.trim();
-                state.loc = $('locInput').value;
+                state.page = 1;
                 render();
                 $('jobs').scrollIntoView({behavior: 'smooth'});
             });
-            $('qInput').addEventListener('input', function () { state.q = this.value.trim(); render(); });
-            $('typeFilter').addEventListener('change', function () { state.type = this.value; render(); });
-            $('sortFilter').addEventListener('change', function () { state.sort = this.value; render(); });
+            $('qInput').addEventListener('input', function () { state.q = this.value.trim(); state.page = 1; render(); });
+            $('typeFilter').addEventListener('change', function () { state.type = this.value; state.page = 1; render(); });
+            $('sortFilter').addEventListener('change', function () { state.sort = this.value; state.page = 1; render(); });
             $('clearBtn').addEventListener('click', function () {
-                state = {q: '', loc: '', type: '', cat: 'All', sort: 'new'};
-                $('qInput').value = ''; $('locInput').value = ''; $('typeFilter').value = ''; $('sortFilter').value = 'new';
+                state = {q: '', type: '', sort: 'new', savedOnly: false, page: 1};
+                $('qInput').value = ''; $('typeFilter').value = ''; $('sortFilter').value = 'new';
                 render();
             });
 
@@ -647,23 +765,27 @@
             }, 2200);
             $('qInput').placeholder = 'Try: ' + PH[0];
 
-            /* ---------- hero cards that keep changing ---------- */
+            /* ---------- hero cards built from the real jobs ---------- */
             function heroCard(j) {
-                var tone = j.type === 'Remote' ? 'bg-emerald-50 text-emerald-700' : j.type === 'Contract' ? 'bg-amber-50 text-amber-700' : 'bg-brand-50 text-brand-700';
+                var tone = j.type === 'Freelance' ? 'bg-emerald-50 text-emerald-700' : j.type === 'Contract' ? 'bg-amber-50 text-amber-700' : 'bg-brand-50 text-brand-700';
                 return '<div class="flex items-center gap-3">' +
                     '<span class="w-10 h-10 rounded-lg ' + colorFor(j.company) + ' text-white grid place-items-center font-bold">' + esc(j.company.charAt(0)) + '</span>' +
-                    '<div><p class="font-semibold text-sm">' + esc(j.title) + '</p><p class="text-xs text-slate-500">' + esc(j.company) + ', ' + esc(j.loc) + '</p></div></div>' +
+                    '<div class="min-w-0"><p class="font-semibold text-sm truncate">' + esc(j.title) + '</p><p class="text-xs text-slate-500 truncate">' + esc(j.company) + '</p></div></div>' +
                     '<div class="mt-3 flex gap-2 text-xs"><span class="px-2 py-1 rounded-full ' + tone + '">' + esc(j.type) + '</span>' +
-                    '<span class="px-2 py-1 rounded-full bg-slate-100">RM ' + (j.min / 1000) + 'k - ' + (j.max / 1000) + 'k</span></div>';
+                    '<span class="px-2 py-1 rounded-full bg-slate-100">' + (j.salary == null ? 'Salary not disclosed' : money(j.salary)) + '</span></div>';
             }
-            var heroPtr = 3;
-            for (var h = 0; h < 3; h++) $('hc' + h).innerHTML = heroCard(JOBS[h]);
-            setInterval(function () {
-                var slot = $('hc' + (heroPtr % 3)), job = JOBS[heroPtr % JOBS.length];
-                slot.classList.add('out');
-                setTimeout(function () { slot.innerHTML = heroCard(job); slot.classList.remove('out'); }, 500);
-                heroPtr++;
-            }, 2800);
+            if (JOBS.length > 0) {
+                var heroPtr = 3;
+                for (var h = 0; h < 3; h++) $('hc' + h).innerHTML = heroCard(JOBS[h % JOBS.length]);
+                if (JOBS.length > 3) {
+                    setInterval(function () {
+                        var slot = $('hc' + (heroPtr % 3)), job = JOBS[heroPtr % JOBS.length];
+                        slot.classList.add('out');
+                        setTimeout(function () { slot.innerHTML = heroCard(job); slot.classList.remove('out'); }, 500);
+                        heroPtr++;
+                    }, 2800);
+                }
+            }
 
             // applied-today badge slowly ticks up
             var applied = 128;
@@ -678,11 +800,20 @@
             var ro = new IntersectionObserver(function (entries) {
                 entries.forEach(function (en) { if (en.isIntersecting) { en.target.classList.add('in'); ro.unobserve(en.target); } });
             }, {threshold: 0.15});
-            document.querySelectorAll('#jobs > div:first-child, #chips, #tips .max-w-6xl > h2, #tips .max-w-6xl > p, #tips .tip, #how h2, #how p, #how .grid > div, main > section:last-child > div').forEach(function (el, i) {
+            document.querySelectorAll('#jobs > div:first-child, #tips .max-w-6xl > h2, #tips .max-w-6xl > p, #tips .tip, #how h2, #how p, #how .grid > div, main > section:last-child > div').forEach(function (el, i) {
                 el.classList.add('reveal');
                 el.style.animationDelay = ((i % 4) * 90) + 'ms';
                 ro.observe(el);
             });
+
+            // After submitting an application ApplyServlet redirects here with ?applied=CompanyName
+            (function () {
+                var m = /[?&]applied=([^&]*)/.exec(location.search);
+                if (m) {
+                    toast('Application sent to ' + decodeURIComponent(m[1].replace(/\+/g, ' ')));
+                    history.replaceState(null, '', location.pathname + location.hash);
+                }
+            })();
 
             render();
         </script>
