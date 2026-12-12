@@ -38,19 +38,33 @@ public class UserDAO {
     public boolean registerUser(User user) throws ClassNotFoundException, SQLException {
         String sql = "INSERT INTO USER (USERNAME, EMAIL, PASSWORD, PHONE_NUMBER, USERTYPE) VALUES (?, ?, ?, ?, ?)";
         Connection conn = DBConnection.getConnection();
-        PreparedStatement ps = conn.prepareStatement(sql);
-        
+        PreparedStatement ps = conn.prepareStatement(sql, java.sql.Statement.RETURN_GENERATED_KEYS);
+
         ps.setString(1, user.getUsername());
         ps.setString(2, user.getEmail());
         ps.setString(3, user.getPassword());
         ps.setString(4, user.getPhoneNumber());
         ps.setString(5, user.getUserType());
-        
-        int rowsAffected  = ps.executeUpdate();
-        
+
+        int rowsAffected = ps.executeUpdate();
+
+        // if this user is an EMPLOYER, also create the employer row (no company yet)
+        if (rowsAffected > 0 && "EMPLOYER".equalsIgnoreCase(user.getUserType())) {
+            ResultSet keys = ps.getGeneratedKeys();
+            if (keys.next()) {
+                int newUserId = keys.getInt(1);
+                PreparedStatement psEmp = conn.prepareStatement(
+                        "INSERT INTO EMPLOYER (USER_ID, COMPANY_ID) VALUES (?, NULL)");
+                psEmp.setInt(1, newUserId);
+                psEmp.executeUpdate();
+                psEmp.close();
+            }
+            keys.close();
+        }
+
         ps.close();
         conn.close();
-        
+
         return rowsAffected > 0;
     }
     

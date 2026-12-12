@@ -63,7 +63,7 @@ CREATE TABLE job_seeker (
 CREATE TABLE employer (
     employer_id  INT AUTO_INCREMENT PRIMARY KEY,
     user_id      INT NOT NULL UNIQUE,
-    company_id   INT NOT NULL,
+    company_id   INT NULL,
     CONSTRAINT fk_employer_user
         FOREIGN KEY (user_id) REFERENCES `user`(user_id)
         ON DELETE CASCADE ON UPDATE CASCADE,
