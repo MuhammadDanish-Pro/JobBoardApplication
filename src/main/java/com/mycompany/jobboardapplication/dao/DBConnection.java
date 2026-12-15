@@ -16,13 +16,13 @@ import java.sql.SQLException;
 public class DBConnection {
 
     private static final String URL =
-            "jdbc:mysql://127.0.0.1:3307/jobboardapplication"
+            "jdbc:mysql://127.0.0.1:3306/jobboardapplication"
             + "?useSSL=false"
             + "&allowPublicKeyRetrieval=true"
             + "&serverTimezone=Asia/Kuala_Lumpur";
 
     private static final String USER = "root";
-    private static final String PASSWORD = "";
+    private static final String PASSWORD = "root";
 
     
 public static Connection getConnection()

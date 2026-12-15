@@ -48,19 +48,31 @@ public class UserDAO {
 
         int rowsAffected = ps.executeUpdate();
 
-        // if this user is an EMPLOYER, also create the employer row (no company yet)
-        if (rowsAffected > 0 && "EMPLOYER".equalsIgnoreCase(user.getUserType())) {
-            ResultSet keys = ps.getGeneratedKeys();
-            if (keys.next()) {
-                int newUserId = keys.getInt(1);
-                PreparedStatement psEmp = conn.prepareStatement(
-                        "INSERT INTO EMPLOYER (USER_ID, COMPANY_ID) VALUES (?, NULL)");
-                psEmp.setInt(1, newUserId);
-                psEmp.executeUpdate();
-                psEmp.close();
-            }
-            keys.close();
-        }
+        // if this user is a JOB_SEEKER, also create the job_seeker row
+                if (rowsAffected > 0 && "EMPLOYER".equalsIgnoreCase(user.getUserType())) {
+                    ResultSet keys = ps.getGeneratedKeys();
+                    if (keys.next()) {
+                        int newUserId = keys.getInt(1);
+                        PreparedStatement psEmp = conn.prepareStatement(
+                                "INSERT INTO EMPLOYER (USER_ID, COMPANY_ID) VALUES (?, NULL)");
+                        psEmp.setInt(1, newUserId);
+                        psEmp.executeUpdate();
+                        psEmp.close();
+                    }
+                    keys.close();
+                } else if (rowsAffected > 0 && "JOB_SEEKER".equalsIgnoreCase(user.getUserType())) {
+                    ResultSet keys = ps.getGeneratedKeys();
+                    if (keys.next()) {
+                        int newUserId = keys.getInt(1);
+                        PreparedStatement psSeeker = conn.prepareStatement(
+                                "INSERT INTO JOB_SEEKER (FULLNAME, USER_ID) VALUES (?, ?)");
+                        psSeeker.setString(1, user.getUsername());
+                        psSeeker.setInt(2, newUserId);
+                        psSeeker.executeUpdate();
+                        psSeeker.close();
+                    }
+                    keys.close();
+                }
 
         ps.close();
         conn.close();
