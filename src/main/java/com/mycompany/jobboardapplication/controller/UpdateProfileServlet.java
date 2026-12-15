@@ -39,7 +39,7 @@ public class UpdateProfileServlet extends HttpServlet {
         String education = clean(req.getParameter("educationLevel"));
         String experience = clean(req.getParameter("workExperience"));
 
-        String back = ctx + "/jobSeeker/dashboard.jsp?tab=profile&msg=";
+        String back = ctx + "/jobSeeker/dashboard.jsp?msg=";
 
         if (fullname.isEmpty() || fullname.length() > 100
                 || phone.length() > 20

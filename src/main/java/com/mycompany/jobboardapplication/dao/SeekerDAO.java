@@ -142,4 +142,34 @@ public class SeekerDAO {
         }
         return list;
     }
+
+    /** Numbers for the dashboard cards: {total applications, pending, accepted, saved jobs}. */
+    public int[] getCounts(int userId) throws SQLException, ClassNotFoundException {
+        String sqlApps = "SELECT COUNT(*) AS total, SUM(a.status = 'PENDING') AS pending, "
+                + "SUM(a.status = 'ACCEPTED') AS accepted "
+                + "FROM applications a JOIN job_seeker s ON a.seeker_id = s.seeker_id "
+                + "WHERE s.user_id = ?";
+        String sqlSaved = "SELECT COUNT(*) FROM job_saved sv JOIN job_seeker s ON sv.seeker_id = s.seeker_id "
+                + "WHERE s.user_id = ?";
+        int[] counts = new int[4];
+        try (Connection conn = DBConnection.getConnection()) {
+            try (PreparedStatement ps = conn.prepareStatement(sqlApps)) {
+                ps.setInt(1, userId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        counts[0] = rs.getInt("total");
+                        counts[1] = rs.getInt("pending");
+                        counts[2] = rs.getInt("accepted");
+                    }
+                }
+            }
+            try (PreparedStatement ps = conn.prepareStatement(sqlSaved)) {
+                ps.setInt(1, userId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) counts[3] = rs.getInt(1);
+                }
+            }
+        }
+        return counts;
+    }
 }
