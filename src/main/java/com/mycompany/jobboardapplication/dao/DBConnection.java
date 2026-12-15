@@ -14,18 +14,30 @@ import java.sql.SQLException;
  * @author Muhammad Danish
  */
 public class DBConnection {
-    
-    private static final String URL = "jdbc:mysql://localhost:3306/jobboardapplication?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Kuala_Lumpur";
+
+    private static final String URL =
+            "jdbc:mysql://127.0.0.1:3307/jobboardapplication"
+            + "?useSSL=false"
+            + "&allowPublicKeyRetrieval=true"
+            + "&serverTimezone=Asia/Kuala_Lumpur";
+
     private static final String USER = "root";
-    private static final String PASSWORD = "root";
+    private static final String PASSWORD = "";
+
     
-    public static Connection getConnection() throws ClassNotFoundException, SQLException {
-        Class.forName("com.mysql.cj.jdbc.Driver");
-        return DriverManager.getConnection(URL, USER, PASSWORD);
-    }
-    
-    public void closeConnection(Connection conn) throws SQLException {
-        if(conn != null) {
+public static Connection getConnection()
+        throws ClassNotFoundException, SQLException {
+
+    Class.forName("com.mysql.cj.jdbc.Driver");
+
+    return DriverManager.getConnection(URL, USER, PASSWORD);
+}
+
+
+    public void closeConnection(Connection conn)
+            throws SQLException {
+
+        if (conn != null) {
             conn.close();
         }
     }
