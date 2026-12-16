@@ -18,16 +18,19 @@ public class SaveCompanyServlet extends HttpServlet {
             throws ServletException, IOException {
         request.setCharacterEncoding("UTF-8");
 
+        //check if the user that login is employer or not, if not bring them back to login
         User user = (User) request.getSession().getAttribute("loggedInUser");
         if (user == null || !"EMPLOYER".equalsIgnoreCase(user.getUserType())) {
             response.sendRedirect(request.getContextPath() + "/login.jsp");
             return;
         }
 
+        //read and trim the input 
         String name = trim(request.getParameter("companyName"));
         String address = trim(request.getParameter("companyAddress"));
         String website = trim(request.getParameter("website"));
 
+        //validate company information
         String error = null;
         if (name.isEmpty() || name.length() > 100) {
             error = "Company name is required (up to 100 characters).";
@@ -43,11 +46,14 @@ public class SaveCompanyServlet extends HttpServlet {
             }
         }
 
+        //save into companyDAO
         if (error == null) {
             try {
+                //convert optional field with null (address/link)
                 boolean ok = new CompanyDAO().save(user.getUserId(), name, address.isEmpty() ? null : address,
                         website.isEmpty() ? null : website);
                 if (ok) {
+                    //using redirect to prevent re submission form if the user hit refresh 
                     response.sendRedirect(request.getContextPath() + "/employer/companyProfile.jsp?saved=1");
                     return;
                 }
@@ -57,10 +63,12 @@ public class SaveCompanyServlet extends HttpServlet {
             }
         }
 
+        //attach error message and show company page still
         request.setAttribute("error", error);
         request.getRequestDispatcher("/employer/companyProfile.jsp").forward(request, response);
     }
 
+    //safely return an empty string for null and trims outerspace
     private static String trim(String s) {
         return s == null ? "" : s.trim();
     }

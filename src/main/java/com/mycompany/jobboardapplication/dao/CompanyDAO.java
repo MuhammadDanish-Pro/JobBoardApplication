@@ -8,9 +8,10 @@ import java.sql.Statement;
 import java.util.HashMap;
 import java.util.Map;
 
+//handle database queries for company table and link to the employer
 public class CompanyDAO {
 
-    // The company linked to this employer user, or null if none has been set up yet
+    //get company info for the employer user, null if no company 
     public Map<String, Object> getByUser(int userId) throws ClassNotFoundException, SQLException {
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(
@@ -20,8 +21,10 @@ public class CompanyDAO {
             ps.setInt(1, userId);
             try (ResultSet rs = ps.executeQuery()) {
                 if (!rs.next()) {
-                    return null;
+                    return null; //employer has no company 
                 }
+                
+                //put the company column into the map
                 Map<String, Object> c = new HashMap<>();
                 c.put("companyId", rs.getInt("company_id"));
                 c.put("name", rs.getString("company_name"));
@@ -32,7 +35,7 @@ public class CompanyDAO {
         }
     }
 
-    // Updates the employer's company, or creates one and links it. Returns false if the user has no employer row.
+    //create or updata company 
     public boolean save(int userId, String name, String address, String website)
             throws ClassNotFoundException, SQLException {
         try (Connection conn = DBConnection.getConnection()) {
@@ -41,6 +44,8 @@ public class CompanyDAO {
                 int employerId;
                 int companyId;
                 boolean hasCompany;
+                
+                //find employer row and lock it(update)
                 try (PreparedStatement ps = conn.prepareStatement(
                         "SELECT employer_id, company_id FROM employer WHERE user_id = ? FOR UPDATE")) {
                     ps.setInt(1, userId);
@@ -56,6 +61,7 @@ public class CompanyDAO {
                 }
 
                 if (hasCompany) {
+                    //if employer has company, update that existing company row
                     try (PreparedStatement ps = conn.prepareStatement(
                             "UPDATE company SET company_name = ?, company_address = ?, website = ? WHERE company_id = ?")) {
                         ps.setString(1, name);
@@ -65,6 +71,7 @@ public class CompanyDAO {
                         ps.executeUpdate();
                     }
                 } else {
+                    //no company = new row
                     try (PreparedStatement ps = conn.prepareStatement(
                             "INSERT INTO company (company_name, company_address, website) VALUES (?, ?, ?)",
                             Statement.RETURN_GENERATED_KEYS)) {
@@ -72,11 +79,14 @@ public class CompanyDAO {
                         ps.setString(2, address);
                         ps.setString(3, website);
                         ps.executeUpdate();
+                        
+                        //read the company id
                         try (ResultSet keys = ps.getGeneratedKeys()) {
                             keys.next();
                             companyId = keys.getInt(1);
                         }
                     }
+                    //link the new company id to this employer row
                     try (PreparedStatement ps = conn.prepareStatement(
                             "UPDATE employer SET company_id = ? WHERE employer_id = ?")) {
                         ps.setInt(1, companyId);
@@ -84,9 +94,11 @@ public class CompanyDAO {
                         ps.executeUpdate();
                     }
                 }
+                //save all changes permanently in database
                 conn.commit();
                 return true;
             } catch (SQLException | RuntimeException e) {
+                //if any error happen, undo everything
                 conn.rollback();
                 throw e;
             }

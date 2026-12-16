@@ -15,7 +15,9 @@ public class ApplicationDAO {
 
     /* ===================== job seeker side ===================== */
 
+    //check if the job seeker already applied for the specific job
     public boolean hasApplied(int jobId, int seekerId) throws ClassNotFoundException, SQLException {
+        //check if the matching row exist
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(
                      "SELECT 1 FROM applications WHERE jobs_id = ? AND seeker_id = ?")) {
@@ -27,7 +29,8 @@ public class ApplicationDAO {
         }
     }
 
-    // status and applied_date use the table defaults (PENDING, now)
+    //saved new job application into datbase
+    //status and applied_date use the table defaults (PENDING, now)
     public boolean apply(int jobId, int seekerId, String coverLetter) throws ClassNotFoundException, SQLException {
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(
@@ -35,10 +38,13 @@ public class ApplicationDAO {
             ps.setString(1, coverLetter);
             ps.setInt(2, jobId);
             ps.setInt(3, seekerId);
+            //more than 0 = success
             return ps.executeUpdate() > 0;
         }
     }
 
+    //get all job id that a specific job seeker applied to
+    //use set so no duplicate job id
     public Set<Integer> getAppliedJobIds(int userId) throws ClassNotFoundException, SQLException {
         Set<Integer> ids = new HashSet<>();
         try (Connection conn = DBConnection.getConnection();
@@ -57,7 +63,8 @@ public class ApplicationDAO {
 
     /* ===================== employer side (NEW) ===================== */
 
-    // Applications for jobs owned by this employer user. jobId and status are optional filters (null = all).
+    //get application for the jobs own by this employer
+    //Applications for jobs owned by this employer user. jobId and status are optional filters (null = all).
     public List<Map<String, Object>> getForEmployer(int userId, Integer jobId, String status)
             throws ClassNotFoundException, SQLException {
         StringBuilder sql = new StringBuilder(
@@ -76,6 +83,7 @@ public class ApplicationDAO {
         sql.append("ORDER BY a.applied_date DESC, a.application_id DESC");
 
         List<Map<String, Object>> list = new ArrayList<>();
+        //open database connection
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql.toString())) {
             int i = 1;
@@ -104,7 +112,8 @@ public class ApplicationDAO {
         return list;
     }
 
-    // {total, pending, accepted} across all of this employer's jobs
+    //count total , pending and accepted one at the employer dashboard
+    //{total, pending, accepted} across all of this employer's jobs
     public int[] getStats(int userId) throws ClassNotFoundException, SQLException {
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(
@@ -123,7 +132,7 @@ public class ApplicationDAO {
         }
     }
 
-    // jobId -> number of applicants, for this employer's jobs
+    //count how many people applied for this job 
     public Map<Integer, Integer> getApplicantCounts(int userId) throws ClassNotFoundException, SQLException {
         Map<Integer, Integer> map = new HashMap<>();
         try (Connection conn = DBConnection.getConnection();
@@ -142,7 +151,8 @@ public class ApplicationDAO {
         return map;
     }
 
-    // Does this application belong to one of this employer's jobs?
+    //check if the applications belong to any of the employer's job
+    //stop employer from edit or delete other emloyer's applications
     public boolean ownsApplication(int applicationId, int userId) throws ClassNotFoundException, SQLException {
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(
@@ -158,6 +168,7 @@ public class ApplicationDAO {
         }
     }
 
+    //change status from pending
     public void updateStatus(int applicationId, String status) throws ClassNotFoundException, SQLException {
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(
@@ -168,10 +179,12 @@ public class ApplicationDAO {
         }
     }
 
-    // May this employer download this resume? Only if the owner applied to one of the employer's jobs.
+    //check if the employer can download this resume or not 
+    //only true if the applicant applied to a job owned by this employer
     public boolean canViewResume(String resumeFile, int userId) throws ClassNotFoundException, SQLException {
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(
+                     //if match id then true
                      "SELECT 1 FROM job_seeker s "
                    + "JOIN applications a ON a.seeker_id = s.seeker_id "
                    + "JOIN jobs j ON a.jobs_id = j.jobs_id "

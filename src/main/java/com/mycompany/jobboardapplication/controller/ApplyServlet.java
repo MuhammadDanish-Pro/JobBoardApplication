@@ -186,6 +186,7 @@ public class ApplyServlet extends HttpServlet {
         request.getRequestDispatcher("/jobSeeker/apply.jsp").forward(request, response);
     }
 
+    //convert string to int
     private static int parseJobId(String s) {
         try {
             return Integer.parseInt(s);
@@ -193,7 +194,7 @@ public class ApplyServlet extends HttpServlet {
             return -1;
         }
     }
-
+    //trim extra space at full name
     private static String trim(String s) {
         return s == null ? "" : s.trim();
     }

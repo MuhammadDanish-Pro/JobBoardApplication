@@ -20,12 +20,16 @@ import java.util.Set;
  *
  * @author Muhammad Danish
  */
+
+//this servlet let employer to view, delete or edit the job at their dashboard
 @WebServlet(name = "EmployerJobServlet", urlPatterns = {"/EmployerJobServlet"})
 public class EmployerJobServlet extends HttpServlet {
- 
+    
+    //only 5 type of job is allow
     private static final Set<String> TYPES
             = Set.of("FULL_TIME", "PART_TIME", "CONTRACT", "INTERNSHIP", "FREELANCE");
  
+    //check if the user that login is employer, if not then return null
     private User currentEmployer(HttpServletRequest req) {
         HttpSession session = req.getSession(false);
         if (session == null) return null;
@@ -34,6 +38,7 @@ public class EmployerJobServlet extends HttpServlet {
         return u;
     }
  
+    //prevent so that data that user insert not break JSON 
     private static String json(String s) {
         if (s == null) return "\"\"";
         StringBuilder sb = new StringBuilder("\"");
@@ -53,17 +58,21 @@ public class EmployerJobServlet extends HttpServlet {
         return sb.append('"').toString();
     }
  
+    //run when javascript at dashboard fetch job details (usually the edit modal)
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
         User user = currentEmployer(req);
         resp.setContentType("application/json");
         resp.setCharacterEncoding("UTF-8");
  
+        //stop if the user not employer
         if (user == null) {
             resp.setStatus(HttpServletResponse.SC_FORBIDDEN);
             resp.getWriter().write("{\"error\":\"Employers only.\"}");
             return;
         }
+        
+        //check the job id only digit
         String idParam = req.getParameter("jobId");
         if (idParam == null || !idParam.matches("\\d{1,9}")) {
             resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
@@ -71,12 +80,14 @@ public class EmployerJobServlet extends HttpServlet {
             return;
         }
         try {
+            //get this job only if it belong to the employer
             Map<String, Object> job = new JobDAO().getJobForEmployer(Integer.parseInt(idParam), user.getUserId());
             if (job == null) {
                 resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
                 resp.getWriter().write("{\"error\":\"Job not found.\"}");
                 return;
             }
+            //grab value from job and this is where it make sure the format dont broke
             BigDecimal salary = (BigDecimal) job.get("salary");
             resp.getWriter().write("{\"id\":" + job.get("jobId")
                     + ",\"title\":" + json((String) job.get("title"))
@@ -89,6 +100,7 @@ public class EmployerJobServlet extends HttpServlet {
         }
     }
  
+    //happen when the user submit the delete or update from dashboard.jsp
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
         req.setCharacterEncoding("UTF-8");
@@ -99,6 +111,7 @@ public class EmployerJobServlet extends HttpServlet {
             return;
         }
  
+        //get the job id, and what action happen (update or delete)
         String idParam = req.getParameter("jobId");
         String action = req.getParameter("action");
         if (idParam == null || !idParam.matches("\\d{1,9}") || action == null) {
@@ -110,46 +123,57 @@ public class EmployerJobServlet extends HttpServlet {
         try {
             JobDAO dao = new JobDAO();
  
+            //delete button
             if ("delete".equals(action)) {
-                boolean ok = dao.deleteJob(jobId, user.getUserId());
+                boolean ok = dao.deleteJob(jobId, user.getUserId()); //only can delete if the employer owns the jobs
                 resp.sendRedirect(ctx + "/employer/dashboard.jsp?jobMsg=" + (ok ? "deleted" : "notfound"));
                 return;
             }
  
+            //edit or update button 
             if ("update".equals(action)) {
+                //grab data when user click update, changes make
                 String title = req.getParameter("title");
                 String description = req.getParameter("description");
                 String type = req.getParameter("type");
                 String salaryText = req.getParameter("salary");
  
+                
+                //trim extra space from title and description 
                 title = title == null ? "" : title.trim();
                 description = description == null ? "" : description.trim();
  
+                //salary is optional 
                 BigDecimal salary = null;
                 if (salaryText != null && !salaryText.trim().isEmpty()) {
                     try {
                         salary = new BigDecimal(salaryText.trim());
+                    //non-numeric text like letter
                     } catch (NumberFormatException ex) {
                         resp.sendRedirect(ctx + "/employer/dashboard.jsp?jobMsg=invalid");
                         return;
                     }
+                    //block any negative number 
                     if (salary.signum() < 0) {
                         resp.sendRedirect(ctx + "/employer/dashboard.jsp?jobMsg=invalid");
                         return;
                     }
                 }
- 
+                
+                //title empty, more than 150 and desc empty, and also check type
                 if (title.isEmpty() || title.length() > 150 || description.isEmpty()
                         || type == null || !TYPES.contains(type)) {
                     resp.sendRedirect(ctx + "/employer/dashboard.jsp?jobMsg=invalid");
                     return;
                 }
  
+                //if all check pass update job to database (called jobDAO to run sql update statement)
                 boolean ok = dao.updateJob(jobId, user.getUserId(), title, description, salary, type);
                 resp.sendRedirect(ctx + "/employer/dashboard.jsp?jobMsg=" + (ok ? "updated" : "notfound"));
                 return;
             }
  
+            //catch unknown action and database error
             resp.sendRedirect(ctx + "/employer/dashboard.jsp?jobMsg=invalid");
         } catch (Exception e) {
             resp.sendRedirect(ctx + "/employer/dashboard.jsp?jobMsg=error");

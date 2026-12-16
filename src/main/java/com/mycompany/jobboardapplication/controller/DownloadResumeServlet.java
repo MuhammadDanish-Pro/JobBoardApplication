@@ -19,24 +19,28 @@ import java.sql.SQLException;
  */
 @WebServlet("/DownloadResumeServlet")
 public class DownloadResumeServlet extends HttpServlet {
-
+   
+    //run when employer click download resume
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
 
+        //check the user that login and if not employer sent back to login
         User user = (User) request.getSession().getAttribute("loggedInUser");
         if (user == null || !"EMPLOYER".equalsIgnoreCase(user.getUserType())) {
             response.sendRedirect(request.getContextPath() + "/login.jsp");
             return;
         }
 
+        //security check if the file name follow the requirement
         String name = request.getParameter("file");
-        // plain file names only: blocks ../ tricks
+        //plain file names only: blocks ../ tricks
         if (name == null || !name.matches("[A-Za-z0-9_.\\-]{1,150}")) {
             response.sendError(400, "Invalid file name.");
             return;
         }
 
+        //check in database if the job seeker actually apply for this job
         try {
             if (!new ApplicationDAO().canViewResume(name, user.getUserId())) {
                 response.sendError(403, "You cannot view this resume.");
@@ -47,6 +51,7 @@ public class DownloadResumeServlet extends HttpServlet {
             return;
         }
 
+        //check if the resume uploaded by the job seeker already inside the folder
         File file = new File(System.getProperty("user.home"),
                 "jobboard_uploads" + File.separator + "resumes" + File.separator + name);
         if (!file.isFile()) {
@@ -54,6 +59,7 @@ public class DownloadResumeServlet extends HttpServlet {
             return;
         }
 
+        //change the file name and check the type of filename (method where the file sent to the employer to download)
         String lower = name.toLowerCase();
         String type = lower.endsWith(".pdf") ? "application/pdf"
                 : lower.endsWith(".docx") ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document"

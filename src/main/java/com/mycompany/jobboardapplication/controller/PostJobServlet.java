@@ -25,35 +25,43 @@ public class PostJobServlet extends HttpServlet {
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
 
+        //check who login, if login not employer back to login
         User user = (User) request.getSession().getAttribute("loggedInUser");
         if (user == null || !"EMPLOYER".equalsIgnoreCase(user.getUserType())) {
             response.sendRedirect(request.getContextPath() + "/login.jsp");
             return;
         }
 
+        //read the four submitted form in postJob.jsp
         String title = request.getParameter("title");
         String description = request.getParameter("description");
         String salaryText = request.getParameter("salary");
         String type = request.getParameter("type");
 
         try {
+            //convert salary to big decimal, double use base-2, while bigdecimal use base-10
             BigDecimal salary = null;
             if (salaryText != null && !salaryText.trim().isEmpty()) {
                 salary = new BigDecimal(salaryText.trim());
             }
 
+            //insert new job by employer that login
             boolean saved = new JobDAO().addJob(user.getUserId(), title, description, salary, type);
             if (saved) {
+                //show message at screen
                 request.setAttribute("message", "Job posted successfully.");
             } else {
                 request.setAttribute("error", "Could not post job.");
             }
+            
+            //any error for salary or any error on database
         } catch (NumberFormatException e) {
             request.setAttribute("error", "Salary must be a number.");
         } catch (ClassNotFoundException | SQLException e) {
             request.setAttribute("error", "Database error: " + e.getMessage());
         }
 
+        //forward back to postJob, so it can render the message and error
         request.getRequestDispatcher("employer/postJob.jsp").forward(request, response);
     }
 }

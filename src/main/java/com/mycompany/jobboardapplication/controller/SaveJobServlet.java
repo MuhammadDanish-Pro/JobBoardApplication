@@ -25,18 +25,21 @@ public class SaveJobServlet extends HttpServlet {
         response.setContentType("application/json");
         response.setCharacterEncoding("UTF-8");
 
+        //if no user login
         User user = (User) request.getSession().getAttribute("loggedInUser");
         if (user == null) {
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
             response.getWriter().write("{\"error\":\"Please log in first.\"}");
             return;
         }
+        //only work if the user is job seeker
         if (!"JOB_SEEKER".equalsIgnoreCase(user.getUserType())) {
             response.setStatus(HttpServletResponse.SC_FORBIDDEN);
             response.getWriter().write("{\"error\":\"Only job seekers can save jobs.\"}");
             return;
         }
 
+        //reject any non integer value from the url (id)
         int jobId;
         try {
             jobId = Integer.parseInt(request.getParameter("jobId"));
@@ -46,6 +49,7 @@ public class SaveJobServlet extends HttpServlet {
             return;
         }
 
+        //confirm the job exist before save the job
         try {
             if (new JobDAO().getJobById(jobId) == null) {
                 response.setStatus(HttpServletResponse.SC_NOT_FOUND);
@@ -53,6 +57,7 @@ public class SaveJobServlet extends HttpServlet {
                 return;
             }
             int seekerId = new JobSeekerDAO().ensureSeeker(user.getUserId(), user.getUsername());
+            //update saved job
             SavedJobDAO dao = new SavedJobDAO();
             boolean saved = dao.toggle(jobId, seekerId);
             response.getWriter().write("{\"saved\":" + saved + ",\"count\":" + dao.count(seekerId) + "}");

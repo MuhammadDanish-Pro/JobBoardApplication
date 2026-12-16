@@ -15,7 +15,7 @@ import java.util.Map;
  */
 public class JobDAO {
 
-    // Save a new job for the employer that belongs to this user
+    //insert new job only if the user id is also emplpyer id (postJob.jsp)
     public boolean addJob(int userId, String title, String description, BigDecimal salary, String type)
             throws ClassNotFoundException, SQLException {
         try (Connection conn = DBConnection.getConnection()) {
@@ -29,6 +29,7 @@ public class JobDAO {
                     employerId = rs.getInt("employer_id");
                 }
             }
+            //insert new job linked to that employer id
             try (PreparedStatement ps = conn.prepareStatement(
                     "INSERT INTO jobs (title, description, salary, type, employer_id) VALUES (?, ?, ?, ?, ?)")) {
                 ps.setString(1, title);
@@ -41,7 +42,7 @@ public class JobDAO {
         }
     }
 
-    // All jobs posted by this employer user (newest first)
+    //get all the job posted by the employer 
     public List<Map<String, Object>> getJobsByUser(int userId) throws ClassNotFoundException, SQLException {
         List<Map<String, Object>> list = new ArrayList<>();
         try (Connection conn = DBConnection.getConnection();
@@ -52,6 +53,7 @@ public class JobDAO {
             ps.setInt(1, userId);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
+                    //all job into map -> into list 
                     Map<String, Object> row = new HashMap<>();
                     row.put("jobId", rs.getInt("jobs_id"));
                     row.put("title", rs.getString("title"));
@@ -64,7 +66,7 @@ public class JobDAO {
         return list;
     }
 
-    // NEW: every job on the board, with the company name (newest first)
+    //get all job from all employer (for the homepage)
     public List<Map<String, Object>> getAllJobs() throws ClassNotFoundException, SQLException {
         List<Map<String, Object>> list = new ArrayList<>();
         try (Connection conn = DBConnection.getConnection();
@@ -77,7 +79,7 @@ public class JobDAO {
         return list;
     }
 
-    // NEW: one job by id, or null if it does not exist
+    //get one job by its id, return null if no job has that id
     public Map<String, Object> getJobById(int jobId) throws ClassNotFoundException, SQLException {
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(BASE_SELECT + " WHERE j.jobs_id = ?")) {
@@ -88,11 +90,12 @@ public class JobDAO {
         }
     }
 
+    //shered select for both get all job and get job by id 
     private static final String BASE_SELECT =
             "SELECT j.jobs_id, j.title, j.description, j.salary, j.type, c.company_name "
           + "FROM jobs j "
           + "JOIN employer e ON j.employer_id = e.employer_id "
-          + "LEFT JOIN company c ON e.company_id = c.company_id";
+          + "LEFT JOIN company c ON e.company_id = c.company_id"; //keep job even if no company 
 
     private Map<String, Object> mapRow(ResultSet rs) throws SQLException {
         Map<String, Object> row = new HashMap<>();
@@ -106,11 +109,7 @@ public class JobDAO {
         return row;
     }
     
-    
-    
-    
-    
-        /** One job, only if it belongs to this user (employer). Returns null if not found. */
+    //get the job only if it belongs to that user 
     public Map<String, Object> getJobForEmployer(int jobId, int userId) throws SQLException, ClassNotFoundException {
         String sql = "SELECT j.jobs_id, j.title, j.description, j.salary, j.type "
                 + "FROM jobs j JOIN employer e ON j.employer_id = e.employer_id "
@@ -132,7 +131,7 @@ public class JobDAO {
         }
     }
  
-    /** Updates a job only if it belongs to this user. Returns true if a row was changed. */
+    //update job only if it belong to that user 
     public boolean updateJob(int jobId, int userId, String title, String description,
                              BigDecimal salary, String type) throws SQLException, ClassNotFoundException {
         String sql = "UPDATE jobs j JOIN employer e ON j.employer_id = e.employer_id "
@@ -154,10 +153,7 @@ public class JobDAO {
         }
     }
  
-    /**
-     * Deletes a job only if it belongs to this user.
-     * The database also deletes its applications and saved entries (ON DELETE CASCADE).
-     */
+    //delete job only if belong to that user
     public boolean deleteJob(int jobId, int userId) throws SQLException, ClassNotFoundException {
         String sql = "DELETE j FROM jobs j JOIN employer e ON j.employer_id = e.employer_id "
                 + "WHERE j.jobs_id = ? AND e.user_id = ?";

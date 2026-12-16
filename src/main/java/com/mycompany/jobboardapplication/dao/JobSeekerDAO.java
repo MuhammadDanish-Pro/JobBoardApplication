@@ -32,7 +32,7 @@ public class JobSeekerDAO {
         }
     }
 
-    // Returns the seeker_id for this user, creating a minimal job_seeker row if there is none
+    //check if the user also have the row inside job seeker table
     public int ensureSeeker(int userId, String defaultName) throws ClassNotFoundException, SQLException {
         try (Connection conn = DBConnection.getConnection()) {
             try (PreparedStatement ps = conn.prepareStatement("SELECT seeker_id FROM job_seeker WHERE user_id = ?")) {
@@ -43,6 +43,7 @@ public class JobSeekerDAO {
                     }
                 }
             }
+            //if there is no then insert into it
             try (PreparedStatement ps = conn.prepareStatement(
                     "INSERT INTO job_seeker (fullname, user_id) VALUES (?, ?)", Statement.RETURN_GENERATED_KEYS)) {
                 ps.setString(1, defaultName);
